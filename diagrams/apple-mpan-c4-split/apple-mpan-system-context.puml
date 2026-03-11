@@ -1,5 +1,5 @@
 @startuml
-!includeurl https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Context.puml
+!include <C4/C4_Context>
 LAYOUT_LEFT_RIGHT()
 
 title System Context - PSP Apple Pay MPAN Integration

@@ -1,5 +1,5 @@
 @startuml
-!includeurl https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Container.puml
+!include <C4/C4_Container>
 LAYOUT_LEFT_RIGHT()
 
 title Containers - Onboarding Flow - PSP Apple Pay MPAN Platform
@@ -21,4 +21,3 @@ Rel(onboarding, applePay, "Register Merchant, Get Merchant Details, Unregister M
 
 SHOW_LEGEND()
 @enduml
-
