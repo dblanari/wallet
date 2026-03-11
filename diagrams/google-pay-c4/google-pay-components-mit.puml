@@ -1,0 +1,48 @@
+@startuml
+!includeurl https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Component.puml
+LAYOUT_LEFT_RIGHT()
+
+title Components - Stored Credential MIT Orchestrator
+
+Container_Ext(merchantBilling, "Merchant Billing System", "Recurring billing and auto-reload scheduler")
+Container_Ext(registry, "Merchant Registry", "Merchant rules and contract settings")
+Container_Ext(vault, "Stored Credential Vault", "Secure stored-credential repository")
+Container_Ext(acquirer, "Acquirer / Network / 3DS Services", "Authorization endpoint")
+Container_Ext(obs, "Audit and Monitoring", "Logging and metrics")
+
+Container_Boundary(mitBoundary, "Wallet Orchestrator - MIT") {
+  Component(api, "MIT API", "REST controller", "Accepts recurring and auto-reload charge requests")
+  Component(contextResolver, "Merchant Context Resolver", "Service", "Loads merchant, contract, and channel rules")
+  Component(consentValidator, "Contract and Consent Validator", "Domain service", "Checks stored-credential rules, disclosed terms, and merchant policy")
+  Component(credentialResolver, "Stored Credential Resolver", "Repository adapter", "Retrieves the previously stored gateway token or credential reference")
+  Component(mitBuilder, "MIT Authorization Builder", "Domain service", "Builds follow-on merchant-initiated authorization requests")
+  Component(responseHandler, "Retry and Response Handler", "Domain service", "Applies merchant retry policy and records final status")
+  Component(acquirerAdapter, "Acquirer Adapter", "Integration component", "Formats MIT authorization requests and parses responses")
+  Component(stateWriter, "Usage State Writer", "Repository adapter", "Updates credential usage history, contract state, and status")
+  Component(eventPublisher, "Audit and Event Publisher", "Integration component", "Publishes billing, retry, and failure events")
+}
+
+Rel(merchantBilling, api, "Submits recurring or auto-reload charge")
+Rel(api, contextResolver, "Loads merchant and contract context")
+Rel(contextResolver, registry, "Reads merchant policy and stored-credential rules")
+Rel(api, consentValidator, "Validates stored-credential contract")
+Rel(consentValidator, credentialResolver, "Approved billing context")
+Rel(credentialResolver, vault, "Reads stored credential and status")
+Rel(credentialResolver, mitBuilder, "Provides reusable credential reference")
+Rel(mitBuilder, acquirerAdapter, "Creates MIT authorization request")
+Rel(acquirerAdapter, acquirer, "Authorize MIT")
+Rel(acquirerAdapter, responseHandler, "Authorization response")
+Rel(responseHandler, stateWriter, "Updates usage outcome")
+Rel(stateWriter, vault, "Writes usage history and status")
+Rel(responseHandler, eventPublisher, "Retry and billing outcome")
+Rel(stateWriter, eventPublisher, "Vault update outcome")
+Rel(eventPublisher, obs, "Emits audit logs and metrics")
+
+note right of mitBoundary
+  Recurring and auto-reload charges do not call
+  Google Pay again. They reuse stored payment
+  credentials through PSP or gateway APIs.
+end note
+
+SHOW_LEGEND()
+@enduml

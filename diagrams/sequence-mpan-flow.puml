@@ -1,0 +1,37 @@
+@startuml
+skinparam backgroundColor white
+skinparam shadowing false
+
+title Sequence - MPAN creation, initial CIT, and subsequent MIT
+
+actor Customer
+participant "Merchant Frontend" as MF
+participant "Merchant Backend" as MB
+participant "PSP Checkout Service" as CO
+participant "PSP Payment Service" as PS
+participant "Token Vault" as TV
+participant "Apple Pay" as AP
+participant "Acquirer / Processor" as AC
+
+== Merchant-token capable setup ==
+Customer -> MF : Select Apple Pay
+MF -> AP : Start recurring / deferred / autoReload request
+AP --> MF : Payment object / wallet response
+MF -> MB : Submit payment data
+MB -> CO : Create authorize request
+CO -> PS : Initial CIT authorization
+PS -> AC : Authorize CIT with tokenized Apple Pay data
+AC --> PS : Authorized + linkage values
+PS -> TV : Store MPAN reference\nTRID / original linkage\nagreement mapping
+PS --> MB : CIT success + agreement active
+MB --> Customer : Order / setup confirmed
+
+== Subsequent MIT ==
+MB -> PS : MIT charge(agreementId, amount)
+PS -> TV : Resolve active token + linkage
+TV --> PS : MPAN + TRID
+PS -> AC : Authorize MIT with stored linkage
+AC --> PS : Auth result
+PS --> MB : MIT result
+
+@enduml

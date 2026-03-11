@@ -1,0 +1,50 @@
+@startuml
+!includeurl https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Component.puml
+LAYOUT_LEFT_RIGHT()
+
+title Components - Apple Pay Orchestrator
+
+Container_Ext(merchantCheckout, "Merchant Website / Checkout", "Existing Apple Pay integration")
+Container_Ext(merchantBilling, "Merchant Billing System", "Recurring, deferred, and auto-reload scheduler")
+Container_Ext(acquirer, "Acquirer / Payment Network / PNO", "Authorization endpoint")
+Container_Ext(keys, "Key Management", "HSM / KMS")
+Container_Ext(vault, "Merchant Token Vault", "Secure database")
+Container_Ext(registry, "Merchant Registry", "Merchant and domain registry")
+Container_Ext(obs, "Audit and Monitoring", "Logging and metrics")
+
+Container_Boundary(orchestratorBoundary, "Apple Pay Orchestrator") {
+  Component(api, "Checkout and MIT API", "REST controller", "Accepts Apple Pay CIT payloads and MIT requests")
+  Component(contextResolver, "Merchant Context Resolver", "Service", "Resolves merchant, domain, and feature flags")
+  Component(tokenVerifier, "Payment Token Verifier", "Security component", "Validates signature and payment token invariants")
+  Component(decryptor, "Payload Decryptor", "Crypto component", "Routes to the correct payment processing key using publicKeyHash and decrypts payment data")
+  Component(classifier, "MPAN and Request-Type Classifier", "Domain service", "Detects recurring, automatic-reload, deferred, and DPAN fallback scenarios")
+  Component(citBuilder, "CIT Authorization Builder", "Domain service", "Builds initial authorization messages using MPAN plus cryptogram and captures the original reference")
+  Component(mitBuilder, "MIT Authorization Builder", "Domain service", "Builds follow-on MIT authorizations using MPAN plus original reference")
+  Component(tokenWriter, "Merchant Token Writer", "Repository adapter", "Stores merchantTokenIdentifier, metadata, original reference, and status")
+  Component(acquirerAdapter, "Acquirer Gateway Adapter", "Integration component", "Sends authorization requests and parses responses")
+  Component(eventPublisher, "Audit and Event Publisher", "Integration component", "Publishes payment, token, and error events")
+}
+
+Rel(merchantCheckout, api, "Submits Apple Pay CIT payload")
+Rel(merchantBilling, api, "Submits MIT charge request")
+Rel(api, contextResolver, "Loads merchant and domain context")
+Rel(contextResolver, registry, "Reads merchant, domain, and feature configuration")
+Rel(api, tokenVerifier, "Passes Apple Pay token")
+Rel(tokenVerifier, decryptor, "Verified token")
+Rel(decryptor, keys, "Resolves private key via publicKeyHash")
+Rel(decryptor, classifier, "Provides decrypted payload")
+Rel(classifier, citBuilder, "Routes initial CIT")
+Rel(classifier, mitBuilder, "Routes follow-on MIT")
+Rel(citBuilder, acquirerAdapter, "Builds CIT authorization")
+Rel(mitBuilder, acquirerAdapter, "Builds MIT authorization")
+Rel(acquirerAdapter, acquirer, "Authorize payment")
+Rel(citBuilder, tokenWriter, "Stores MPAN or merchant token record and original reference")
+Rel(mitBuilder, tokenWriter, "Updates token usage and status")
+Rel(tokenWriter, vault, "Reads and writes token records")
+Rel(citBuilder, eventPublisher, "Publishes CIT outcome")
+Rel(mitBuilder, eventPublisher, "Publishes MIT outcome")
+Rel(tokenVerifier, eventPublisher, "Publishes validation failures")
+Rel(eventPublisher, obs, "Sends logs, metrics, and audit events")
+
+SHOW_LEGEND()
+@enduml

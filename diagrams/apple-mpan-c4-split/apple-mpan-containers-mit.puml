@@ -1,0 +1,23 @@
+@startuml
+!includeurl https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Container.puml
+LAYOUT_LEFT_RIGHT()
+
+title Containers - MIT Flow - PSP Apple Pay MPAN Platform
+
+System_Ext(merchantBilling, "Merchant Billing System", "Creates recurring, deferred, and auto-reload MIT requests")
+System_Ext(acquirer, "Acquirer / Payment Network / PNO", "Authorization and clearing")
+
+System_Boundary(psp, "PSP Apple Pay + MPAN Platform") {
+  Container(orchestrator, "Apple Pay Orchestrator", "Service", "Routes MIT using MPAN plus original reference")
+  ContainerDb(vault, "Merchant Token Vault", "Secure database", "merchantTokenIdentifier, token metadata, status, original reference or TRID, customer and contract links")
+  Container(obs, "Audit and Monitoring", "Logging and metrics", "Operational telemetry, alerts, and reconciliation")
+}
+
+Rel(merchantBilling, orchestrator, "Triggers MIT using MPAN plus original reference")
+Rel(orchestrator, vault, "Reads token status and metadata")
+Rel(orchestrator, acquirer, "Authorizes MIT")
+Rel_D(orchestrator, obs, "Emits payment and token events")
+
+SHOW_LEGEND()
+@enduml
+

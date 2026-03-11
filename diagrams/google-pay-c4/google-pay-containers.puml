@@ -1,0 +1,73 @@
+@startuml
+!includeurl https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Container.puml
+LAYOUT_LEFT_RIGHT()
+
+title Containers - PSP Google Pay Wallet Integration
+
+Person(merchantAdmin, "Merchant Admin", "Configures merchant settings")
+Person(pspOps, "PSP Operations", "Maintains supported-processor and hosted-checkout settings")
+
+System_Ext(merchantWeb, "Merchant Website / Web Checkout", "Merchant frontend")
+System_Ext(merchantApp, "Merchant Android App", "Merchant mobile app")
+System_Ext(merchantBackend, "Merchant Backend", "Commerce backend or server")
+System_Ext(merchantBilling, "Merchant Billing System", "Recurring billing and auto-reload scheduler")
+System_Ext(googlePay, "Google Pay Platform", "Google Pay API payment sheet and token facilitation")
+System_Ext(walletConsole, "Google Pay & Wallet Console", "MerchantId, domain or app approval, screenshots, settings")
+System_Ext(acquirer, "Acquirer / Network / 3DS Services", "Authorization, authentication, clearing")
+
+System_Boundary(psp, "PSP Google Pay Platform") {
+  Container(portal, "Merchant Portal", "Web application", "Configures Google Pay enablement, gateway account mapping, recurring rules, and hosted-checkout settings")
+  Container(configSvc, "Merchant Configuration Service", "REST service", "Stores merchant profiles, channel settings, allowed auth methods, and hosted-checkout options")
+  ContainerDb(registry, "Merchant Registry", "Relational database", "Merchant accounts, gatewayMerchantId, Google merchantId, channels, domains, apps, and flags")
+  Container(hostedCheckout, "Hosted Checkout Service", "Web application", "Optional web checkout used by supported processors and platform partners for mass enablement")
+  Container(orchestrator, "Wallet Orchestrator", "Service", "Consumes Google Pay gateway tokens, routes CIT or MIT, and normalizes Google Pay metadata")
+  ContainerDb(vault, "Stored Credential Vault", "Secure database", "Stored gateway token references, tokenized-card references, consent records, contract links, status, and usage history")
+  Container(riskSvc, "Risk, SCA, and Liability Service", "Service", "Uses auth method, assurance details, ECI, and merchant risk policy to drive step-up and reporting")
+  Container(acquirerAdapter, "Acquirer Gateway Adapter", "Integration service", "Maps PSP requests to processor or acquirer formats")
+  Container(obs, "Audit and Monitoring", "Logging and metrics", "Operational telemetry, audit trails, reconciliation, and alerts")
+}
+
+Rel(merchantAdmin, portal, "Uses")
+Rel(portal, configSvc, "Creates and updates merchant configuration")
+Rel(configSvc, registry, "Reads and writes merchant records")
+Rel(pspOps, walletConsole, "Maintains supported-processor profile, hosted-checkout settings, and optional liability-shift toggle")
+Rel(merchantAdmin, walletConsole, "Registers websites or Android apps for production unless PSP hosted checkout is used")
+
+Rel(merchantWeb, googlePay, "Invokes Google Pay on web")
+Rel(merchantApp, googlePay, "Invokes Google Pay on Android")
+Rel(googlePay, merchantWeb, "Returns payment token")
+Rel(googlePay, merchantApp, "Returns payment token")
+Rel(merchantWeb, merchantBackend, "Submits token and order details")
+Rel(merchantApp, merchantBackend, "Submits token and order details")
+Rel(merchantBackend, orchestrator, "Submits Google Pay CIT authorization request")
+
+Rel(merchantWeb, hostedCheckout, "Optional redirect or embed for PSP hosted checkout")
+Rel(hostedCheckout, registry, "Loads merchant and channel configuration")
+Rel(hostedCheckout, googlePay, "Renders Google Pay button, loadPaymentData, and optional callbacks", "Web only")
+Rel(hostedCheckout, orchestrator, "Submits Google Pay token and order details")
+
+Rel(orchestrator, registry, "Reads merchant config, gateway mapping, and channel rules")
+Rel(orchestrator, riskSvc, "Evaluates PAN_ONLY versus CRYPTOGRAM_3DS, assurance details, and ECI")
+Rel(orchestrator, vault, "Stores and reads stored credentials for recurring or auto-reload")
+Rel(orchestrator, acquirerAdapter, "Builds CIT and MIT requests")
+Rel(acquirerAdapter, acquirer, "Authorizes payments")
+Rel(merchantBilling, orchestrator, "Submits MIT charges using stored credential")
+
+Rel_D(orchestrator, obs, "Publishes payment and vault events")
+Rel_D(riskSvc, obs, "Publishes risk, step-up, and liability events")
+Rel_D(configSvc, obs, "Publishes onboarding and config changes")
+
+note right of orchestrator
+  Gateway pattern shown here.
+  For PSPs, the normal design is
+  Google Pay PAYMENT_GATEWAY tokenization,
+  not Google DIRECT decryption.
+end note
+
+note right of hostedCheckout
+  Supported processors can offer hosted checkout
+  for web integrations at scale.
+end note
+
+SHOW_LEGEND()
+@enduml

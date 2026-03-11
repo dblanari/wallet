@@ -1,0 +1,60 @@
+@startuml
+skinparam backgroundColor white
+skinparam packageStyle rectangle
+skinparam shadowing false
+skinparam defaultTextAlignment center
+
+title C4 Level 3 - Components - Token Lifecycle and MIT Charging
+
+package "Payment Processing Service" {
+  component "MIT Charge API" as p1
+  component "Processor Adapter" as p2
+  component "Payment Result Persister" as p3
+}
+
+package "Token Vault Service" {
+  component "Agreement Token Lookup" as v1
+  component "Token State Machine" as v2
+  component "Token Metadata Updater" as v3
+}
+
+package "Notification Service / Event Processor" {
+  component "Callback Endpoint" as n1
+  component "Apple Event Fetch Client" as n2
+  component "Lifecycle Event Normalizer" as n3
+  component "Lifecycle Event Handler" as n4
+}
+
+rectangle "API Gateway" as gw
+rectangle "Acquirer / Processor" as acq
+rectangle "Apple Token Notification Services" as ats
+queue "Event Queue" as q
+database "Token Vault DB" as tdb
+database "Payment DB" as pdb
+
+' MIT path
+
+gw --> p1 : POST MIT charge
+p1 --> v1 : get active token + linkage
+v1 --> tdb : read token
+p1 --> p2 : build and submit MIT auth
+p2 --> acq : authorize MIT
+acq --> p2 : result / references
+p2 --> p3 : normalized result
+p3 --> pdb : save payment result
+
+' lifecycle path
+
+ats --> n1 : GET callback with eventId
+n1 --> n2 : fetch event details
+n2 --> ats : POST event lookup
+ats --> n2 : event payload
+n2 --> n3 : normalize event
+n3 --> q : publish
+n4 --> q : consume
+n4 --> v2 : apply state transition
+v2 --> tdb : update token status
+n4 --> v3 : update metadata if needed
+v3 --> tdb : update expiry / suffix / art refs
+
+@enduml

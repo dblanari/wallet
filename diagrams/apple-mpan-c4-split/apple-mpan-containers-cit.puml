@@ -1,0 +1,35 @@
+@startuml
+!includeurl https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Container.puml
+LAYOUT_LEFT_RIGHT()
+
+title Containers - CIT Flow - PSP Apple Pay MPAN Platform
+
+Person(customer, "Customer", "Approves the initial Apple Pay transaction")
+
+System_Ext(merchantCheckout, "Merchant Website / Checkout", "Existing Apple Pay JS or Payment Request API integration")
+System_Ext(applePay, "Apple Pay Platform", "Web Merchant Registration API, payment session endpoint, merchant token management")
+System_Ext(acquirer, "Acquirer / Payment Network / PNO", "Authorization and clearing")
+
+System_Boundary(psp, "PSP Apple Pay + MPAN Platform") {
+  Container(runtime, "Apple Pay Runtime Service", "REST service", "Server-side merchant validation and merchant/domain resolution")
+  ContainerDb(registry, "Merchant Registry", "Relational database", "Merchants, partnerInternalMerchantIdentifier, domains, encryptTo, onboarding status")
+  Container(orchestrator, "Apple Pay Orchestrator", "Service", "Decrypts Apple Pay payloads, detects MPAN or merchant token data, and routes CIT")
+  ContainerDb(vault, "Merchant Token Vault", "Secure database", "merchantTokenIdentifier, token metadata, status, original reference or TRID, customer and contract links")
+  Container(keys, "Key Management", "HSM / KMS", "Payment processing private keys and certificate rotation")
+  Container(obs, "Audit and Monitoring", "Logging and metrics", "Operational telemetry, alerts, and reconciliation")
+}
+
+Rel(customer, merchantCheckout, "Checks out with Apple Pay")
+Rel(customer, applePay, "Authenticates payment on device")
+Rel(merchantCheckout, runtime, "Requests merchant validation session")
+Rel(runtime, registry, "Resolves merchant by domain and internal merchant identifier")
+Rel(runtime, applePay, "Requests Apple Pay payment session", "HTTPS")
+Rel(merchantCheckout, orchestrator, "Submits Apple Pay payment payload")
+Rel(orchestrator, keys, "Selects key by publicKeyHash and decrypts payload")
+Rel(orchestrator, vault, "Creates and updates merchant token records")
+Rel(orchestrator, acquirer, "Authorizes CIT")
+Rel_D(orchestrator, obs, "Emits payment and token events")
+
+SHOW_LEGEND()
+@enduml
+

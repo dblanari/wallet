@@ -1,0 +1,40 @@
+@startuml
+!includeurl https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Context.puml
+LAYOUT_LEFT_RIGHT()
+
+title System Context - PSP Google Pay Wallet Integration
+
+Person(customer, "Customer", "Pays with Google Pay on web or Android")
+Person(merchantAdmin, "Merchant Admin", "Configures Google Pay, domains or apps, and recurring rules")
+Person(pspOps, "PSP Operations", "Maintains supported-processor setup, hosted checkout, and reporting")
+
+System_Ext(merchantWeb, "Merchant Website / Web Checkout", "Merchant-managed checkout or PSP hosted checkout entry")
+System_Ext(merchantApp, "Merchant Android App", "Merchant app using Google Pay API for Android")
+System_Ext(merchantBackend, "Merchant Backend", "Creates orders and submits Google Pay tokens to the PSP")
+System_Ext(merchantBilling, "Merchant Billing System", "Schedules recurring and auto-reload charges")
+System_Ext(googlePay, "Google Pay Platform", "Google Pay payment sheet and token facilitation")
+System_Ext(walletConsole, "Google Pay & Wallet Console", "MerchantId, domain or app approval, screenshots, settings")
+System_Ext(acquirer, "Acquirer / Network / 3DS Services", "Authorization, authentication, clearing, and stored-credential rules")
+
+System_Boundary(pspBoundary, "PSP Platform") {
+  System(psp, "PSP Google Pay Services", "Supported processor or gateway integration, optional hosted checkout, CIT and MIT processing, stored-credential vault, and reporting")
+}
+
+Rel(customer, merchantWeb, "Uses web checkout")
+Rel(customer, merchantApp, "Uses Android app")
+Rel(merchantAdmin, psp, "Configures merchant account, hosted checkout, and recurring settings")
+Rel(merchantAdmin, walletConsole, "Registers websites or apps for production unless PSP hosted checkout is used")
+Rel(pspOps, walletConsole, "Maintains supported-processor profile and optional liability-shift settings")
+Rel(merchantWeb, googlePay, "Invokes Google Pay JS or PaymentRequest on web")
+Rel(merchantApp, googlePay, "Invokes Google Pay API for Android")
+Rel(googlePay, merchantWeb, "Returns payment token to checkout")
+Rel(googlePay, merchantApp, "Returns payment token to app")
+Rel(merchantWeb, merchantBackend, "Submits token and order details")
+Rel(merchantApp, merchantBackend, "Submits token and order details")
+Rel(merchantBackend, psp, "Authorizes Google Pay CIT and stores credential for later MIT")
+Rel(merchantBilling, psp, "Triggers recurring or auto-reload MIT using stored credential")
+Rel(psp, googlePay, "Optional web hosted checkout renders Google Pay on behalf of merchants", "Web only")
+Rel(psp, acquirer, "Authorizes customer-initiated and merchant-initiated transactions")
+
+SHOW_LEGEND()
+@enduml

@@ -1,0 +1,53 @@
+@startuml
+skinparam backgroundColor white
+skinparam packageStyle rectangle
+skinparam shadowing false
+skinparam defaultTextAlignment center
+
+title C4 Level 3 - Components - Checkout and Onboarding
+
+package "Merchant Onboarding Service" {
+  component "Merchant Profile API" as c1
+  component "Domain Verification Worker" as c2
+  component "Registration API Client" as c3
+  component "Merchant Status Query" as c4
+}
+
+package "Checkout Orchestration Service" {
+  component "Session Controller" as c5
+  component "Payment Request Builder" as c6
+  component "Mode Validator" as c7
+  component "Initial CIT Coordinator" as c8
+}
+
+rectangle "API Gateway" as gw
+rectangle "Merchant Config DB" as db1
+rectangle "Token Vault Service" as vault
+rectangle "Payment Processing Service" as pay
+rectangle "Apple Pay / Apple Wallet" as wallet
+rectangle "Apple Registration API" as reg
+
+' onboarding
+
+gw --> c1 : create / update merchant profile
+c1 --> db1 : persist profile
+c1 --> c2 : trigger readiness check
+c2 --> db1 : update domain state
+c2 --> c3 : register when ready
+c3 --> reg : register / unregister / details
+c3 --> db1 : store registration state
+gw --> c4 : query merchant status
+c4 --> db1 : read merchant and domain state
+
+' checkout
+
+gw --> c5 : create checkout session
+c5 --> c7 : validate merchant mode and readiness
+c7 --> db1 : read merchant capability
+c5 --> c6 : build payment request payload
+c6 --> wallet : recurring / deferred / auto reload request
+wallet --> c8 : payment object for first charge
+c8 --> pay : authorize initial CIT
+c8 --> vault : persist agreement and token linkage
+
+@enduml

@@ -1,0 +1,32 @@
+@startuml
+skinparam backgroundColor white
+skinparam shadowing false
+
+title Sequence - Web merchant onboarding and Apple registration
+
+actor MerchantAdmin
+participant "Merchant Portal" as Portal
+participant "API Gateway" as GW
+participant "Onboarding Service" as OS
+participant "Domain Verification Worker" as DV
+participant "Apple Registration API" as AR
+
+autonumber
+MerchantAdmin -> Portal : Enter domains and enable Apple Pay web
+Portal -> GW : Create / update merchant Apple Pay profile
+GW -> OS : Save merchant profile
+OS --> Portal : Verification instructions
+MerchantAdmin -> Portal : Confirm file hosted on domain
+Portal -> GW : Start verification
+GW -> OS : Trigger verification
+OS -> DV : Check domain readiness
+DV --> OS : READY / FAILED
+alt Domain ready
+  OS -> AR : Register merchant domains
+  AR --> OS : Success
+  OS --> Portal : Merchant active / domains registered
+else Domain not ready
+  OS --> Portal : Show failure details and remediation
+end
+
+@enduml

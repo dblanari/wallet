@@ -1,0 +1,53 @@
+@startuml
+!includeurl https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Component.puml
+LAYOUT_LEFT_RIGHT()
+
+title Components - Google Pay CIT Orchestrator
+
+Container_Ext(merchantBackend, "Merchant Backend", "Commerce backend")
+Container_Ext(hostedCheckout, "Hosted Checkout Service", "Optional PSP web checkout")
+Container_Ext(registry, "Merchant Registry", "Merchant and channel configuration")
+Container_Ext(vault, "Stored Credential Vault", "Secure stored-credential repository")
+Container_Ext(riskSvc, "Risk, SCA, and Liability Service", "Risk and authentication policy")
+Container_Ext(acquirer, "Acquirer / Network / 3DS Services", "Authorization endpoint")
+Container_Ext(obs, "Audit and Monitoring", "Logging and metrics")
+
+Container_Boundary(orchestratorBoundary, "Wallet Orchestrator - CIT") {
+  Component(api, "CIT API", "REST controller", "Accepts Google Pay customer-initiated authorizations")
+  Component(contextResolver, "Merchant Context Resolver", "Service", "Loads merchant, channel, gateway, and recurring settings")
+  Component(payloadNormalizer, "Google Pay Payload Normalizer", "Adapter", "Normalizes web, Android, and hosted-checkout payment payloads")
+  Component(classifier, "Auth Method and Token Classifier", "Domain service", "Distinguishes PAN_ONLY, CRYPTOGRAM_3DS, network, and funding source")
+  Component(liabilityEvaluator, "Assurance and Liability Evaluator", "Domain service", "Consumes assuranceDetails and ECI inputs to guide risk and liability handling")
+  Component(stepUpRouter, "Risk and Step-Up Router", "Domain service", "Decides when PAN_ONLY needs 3DS or other merchant policy checks")
+  Component(authBuilder, "CIT Authorization Builder", "Domain service", "Builds the initial customer-initiated transaction request")
+  Component(credentialWriter, "Stored Credential Writer", "Repository adapter", "Stores reusable credential references, consent metadata, and contract links for recurring use")
+  Component(acquirerAdapter, "Acquirer Adapter", "Integration component", "Formats authorization requests and parses responses")
+  Component(eventPublisher, "Audit and Event Publisher", "Integration component", "Publishes payment, risk, and vault events")
+}
+
+Rel(merchantBackend, api, "Submits CIT request")
+Rel(hostedCheckout, api, "Submits hosted-checkout CIT request")
+Rel(api, contextResolver, "Loads merchant context")
+Rel(contextResolver, registry, "Reads merchant, channel, and gateway settings")
+Rel(api, payloadNormalizer, "Passes Google Pay payment data")
+Rel(payloadNormalizer, classifier, "Normalized payment token and metadata")
+Rel(classifier, liabilityEvaluator, "Provides auth method and card context")
+Rel(liabilityEvaluator, stepUpRouter, "Provides assurance details and liability hints")
+Rel(stepUpRouter, riskSvc, "Requests step-up and risk decision")
+Rel(stepUpRouter, authBuilder, "Approved payment context")
+Rel(authBuilder, acquirerAdapter, "Creates authorization request")
+Rel(acquirerAdapter, acquirer, "Authorize CIT")
+Rel(authBuilder, credentialWriter, "Stores credential for recurring or auto-reload")
+Rel(credentialWriter, vault, "Writes credential reference and consent data")
+Rel(acquirerAdapter, eventPublisher, "Authorization outcome")
+Rel(credentialWriter, eventPublisher, "Vault write outcome")
+Rel(liabilityEvaluator, eventPublisher, "Liability and assurance outcome")
+Rel(eventPublisher, obs, "Emits audit logs and metrics")
+
+note right of classifier
+  Google Pay gateway integrations may return
+  PAN_ONLY or CRYPTOGRAM_3DS credentials.
+end note
+
+SHOW_LEGEND()
+@enduml

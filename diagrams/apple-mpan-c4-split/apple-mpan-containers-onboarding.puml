@@ -1,0 +1,24 @@
+@startuml
+!includeurl https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Container.puml
+LAYOUT_LEFT_RIGHT()
+
+title Containers - Onboarding Flow - PSP Apple Pay MPAN Platform
+
+Person(merchantAdmin, "Merchant Admin", "Configures merchants and domains")
+
+System_Ext(applePay, "Apple Pay Platform", "Web Merchant Registration API, payment session endpoint, merchant token management")
+
+System_Boundary(psp, "PSP Apple Pay + MPAN Platform") {
+  Container(portal, "Merchant Portal", "Web application", "Merchant onboarding UI for domains, product flags, and token notification settings")
+  Container(onboarding, "Merchant Onboarding Service", "REST service", "Wraps Register Merchant, Get Merchant Details, and Unregister Merchant")
+  ContainerDb(registry, "Merchant Registry", "Relational database", "Merchants, partnerInternalMerchantIdentifier, domains, encryptTo, onboarding status")
+}
+
+Rel(merchantAdmin, portal, "Uses")
+Rel(portal, onboarding, "Creates and updates merchant onboarding")
+Rel(onboarding, registry, "Stores merchant and domain records")
+Rel(onboarding, applePay, "Register Merchant, Get Merchant Details, Unregister Merchant", "mTLS / HTTPS")
+
+SHOW_LEGEND()
+@enduml
+

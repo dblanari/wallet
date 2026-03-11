@@ -1,0 +1,61 @@
+@startuml
+skinparam backgroundColor white
+skinparam packageStyle rectangle
+skinparam shadowing false
+skinparam defaultTextAlignment center
+
+title C4 Level 2 - Container Diagram - PSP Apple Pay MPAN Platform
+
+actor Merchant
+actor Customer
+rectangle "Merchant Frontend / Billing System" as MerchantSystem
+rectangle "Apple Pay / Apple Wallet" as ApplePay
+rectangle "Apple Registration API" as AppleReg
+rectangle "Apple Token Notification Services" as AppleTokenSvc
+rectangle "Acquirer / Processor" as Acquirer
+
+package "PSP Apple Pay MPAN Platform" {
+  rectangle "API Gateway" as ApiGw
+  rectangle "Merchant Portal / Admin UI" as Portal
+  rectangle "Merchant Onboarding Service" as Onboarding
+  rectangle "Checkout Orchestration Service" as Checkout
+  rectangle "Payment Processing Service" as Payments
+  rectangle "Token Vault Service" as Vault
+  rectangle "Notification Service" as Notify
+  rectangle "Event Processor" as EventProc
+  queue "Event Queue" as Queue
+  database "Merchant Config DB" as MerchantDB
+  database "Token Vault DB" as TokenDB
+  database "Payment DB" as PaymentDB
+  database "Audit / Ops Log Store" as AuditDB
+}
+
+Merchant --> Portal : config / status / support
+Portal --> ApiGw : internal admin APIs
+MerchantSystem --> ApiGw : onboarding, checkout, MIT APIs
+Customer --> MerchantSystem : payment approval journey
+MerchantSystem --> ApplePay : presents Apple Pay sheet
+ApplePay --> Checkout : returns payment object / session context
+ApiGw --> Onboarding : merchant and domain APIs
+ApiGw --> Checkout : session and authorize requests
+ApiGw --> Payments : MIT requests
+ApiGw --> Vault : unlink requests
+Onboarding --> AppleReg : register / unregister / details
+Onboarding --> MerchantDB : read / write
+Checkout --> MerchantDB : validate merchant capability
+Checkout --> Payments : submit initial CIT
+Payments --> Acquirer : CIT / MIT auth
+Payments --> PaymentDB : save results
+Payments --> Vault : store linkage / resolve token
+Vault --> TokenDB : read / write token state
+Notify --> AppleTokenSvc : fetch event details
+AppleTokenSvc --> Notify : token event payload
+AppleTokenSvc --> Notify : callback trigger with eventId
+Notify --> Queue : publish normalized event
+EventProc --> Queue : consume
+EventProc --> Vault : apply lifecycle state changes
+EventProc --> AuditDB : audit trail
+Payments --> AuditDB : payment audit
+Onboarding --> AuditDB : onboarding audit
+
+@enduml

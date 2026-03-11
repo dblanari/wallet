@@ -1,0 +1,91 @@
+@startuml
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Container.puml
+
+title Active-Active Java Application Across 2 Data Centers
+
+LAYOUT_WITH_LEGEND()
+
+Person(user, "Business User", "Uses the Java application")
+
+System_Boundary(appsys, "Java Application Platform") {
+
+  Container_Boundary(dc1, "Data Center A") {
+    Container(lbA, "Local Load Balancer / Ingress", "L4/L7", "Routes traffic to app nodes in DC-A")
+    Container(appA1, "Java App Node A1", "Java / Spring Boot", "Application instance")
+    Container(appA2, "Java App Node A2", "Java / Spring Boot", "Application instance")
+    Container(appA3, "Java App Node A3", "Java / Spring Boot", "Application instance")
+
+    ContainerDb(dbA, "Oracle Database A", "Oracle", "Primary-active database in DC-A")
+    Container(ggA, "Oracle GoldenGate A", "Replication", "Replicates changes to DC-B")
+  }
+
+  Container_Boundary(dc2, "Data Center B") {
+    Container(lbB, "Local Load Balancer / Ingress", "L4/L7", "Routes traffic to app nodes in DC-B")
+    Container(appB1, "Java App Node B1", "Java / Spring Boot", "Application instance")
+    Container(appB2, "Java App Node B2", "Java / Spring Boot", "Application instance")
+    Container(appB3, "Java App Node B3", "Java / Spring Boot", "Application instance")
+
+    ContainerDb(dbB, "Oracle Database B", "Oracle", "Primary-active database in DC-B")
+    Container(ggB, "Oracle GoldenGate B", "Replication", "Replicates changes to DC-A")
+  }
+
+  Container(globalLb, "Global Traffic Manager / DNS / GSLB", "Traffic routing", "Distributes users across both active data centers")
+}
+
+Rel(user, globalLb, "Uses HTTPS")
+Rel(globalLb, lbA, "Routes requests")
+Rel(globalLb, lbB, "Routes requests")
+
+Rel(lbA, appA1, "Routes HTTP/HTTPS")
+Rel(lbA, appA2, "Routes HTTP/HTTPS")
+Rel(lbA, appA3, "Routes HTTP/HTTPS")
+
+Rel(lbB, appB1, "Routes HTTP/HTTPS")
+Rel(lbB, appB2, "Routes HTTP/HTTPS")
+Rel(lbB, appB3, "Routes HTTP/HTTPS")
+
+Rel(appA1, dbA, "Reads/Writes via JDBC / UCP")
+Rel(appA2, dbA, "Reads/Writes via JDBC / UCP")
+Rel(appA3, dbA, "Reads/Writes via JDBC / UCP")
+
+Rel(appB1, dbB, "Reads/Writes via JDBC / UCP")
+Rel(appB2, dbB, "Reads/Writes via JDBC / UCP")
+Rel(appB3, dbB, "Reads/Writes via JDBC / UCP")
+
+Rel(dbA, ggA, "Source/target changes")
+Rel(dbB, ggB, "Source/target changes")
+
+Rel(ggA, ggB, "Bidirectional replication")
+Rel(ggB, ggA, "Bidirectional replication")
+
+Rel_D(appA1, dbB, "Optional failover connection target", "JDBC service / retry")
+Rel_D(appA2, dbB, "Optional failover connection target", "JDBC service / retry")
+Rel_D(appA3, dbB, "Optional failover connection target", "JDBC service / retry")
+
+Rel_D(appB1, dbA, "Optional failover connection target", "JDBC service / retry")
+Rel_D(appB2, dbA, "Optional failover connection target", "JDBC service / retry")
+Rel_D(appB3, dbA, "Optional failover connection target", "JDBC service / retry")
+
+note right of ggA
+Active-active replication:
+changes from DC-A
+are replicated to DC-B
+end note
+
+note left of ggB
+Active-active replication:
+changes from DC-B
+are replicated to DC-A
+end note
+
+note bottom of globalLb
+Both data centers are active.
+Traffic can be distributed to either site.
+end note
+
+note bottom of dbA
+GoldenGate handles data replication.
+JDBC/UCP handles application connectivity and failover.
+end note
+
+@enduml

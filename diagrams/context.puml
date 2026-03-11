@@ -1,0 +1,42 @@
+@startuml
+skinparam backgroundColor white
+skinparam packageStyle rectangle
+skinparam shadowing false
+skinparam defaultTextAlignment center
+
+title C4 Level 1 - System Context - Apple Pay MPAN for PSP
+
+actor Merchant
+actor Customer
+rectangle "Merchant Frontend / Billing System" as MerchantSystem
+rectangle "PSP Apple Pay MPAN Platform\n(System of Interest)" as PSP
+rectangle "Apple Pay / Apple Wallet" as ApplePay
+rectangle "Apple Web Merchant Registration API" as AppleReg
+rectangle "Apple Merchant Token Notification Services" as AppleTokenSvc
+rectangle "Acquirer / Processor" as Acquirer
+rectangle "Payment Network / Token Service Provider" as Network
+
+Merchant --> MerchantSystem : Configures onboarding\ninitiates payments / MIT
+Customer --> MerchantSystem : Uses checkout
+MerchantSystem --> PSP : API calls for onboarding\ncheckout, CIT, MIT, unlink
+MerchantSystem --> ApplePay : Apple Pay JS / App flow
+ApplePay --> PSP : Apple Pay payment object\nmerchant-token capable flow
+PSP --> AppleReg : Register / unregister domains\nget merchant details
+AppleTokenSvc --> PSP : GET token notification\nwith eventId
+PSP --> AppleTokenSvc : POST fetch event details
+PSP --> Acquirer : Authorize CIT / MIT
+Acquirer --> Network : Submit tokenized auth
+Network --> Acquirer : Authorization result / linkage
+Acquirer --> PSP : Auth result / references
+
+note right of PSP
+Provides:
+- merchant onboarding
+- domain registration
+- checkout orchestration
+- token vault
+- CIT and MIT processing
+- lifecycle event handling
+end note
+
+@enduml

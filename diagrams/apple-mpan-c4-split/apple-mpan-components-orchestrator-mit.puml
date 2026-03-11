@@ -1,0 +1,46 @@
+@startuml
+!includeurl https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Component.puml
+LAYOUT_LEFT_RIGHT()
+
+title Components - Apple Pay Orchestrator - MIT
+
+Container_Ext(merchantBilling, "Merchant Billing System", "Recurring, deferred, and auto-reload scheduler")
+Container_Ext(lifecycle, "Token Lifecycle Service", "Updates token status from Apple merchant-token events")
+Container_Ext(acquirer, "Acquirer / Payment Network / PNO", "Authorization endpoint")
+Container_Ext(vault, "Merchant Token Vault", "Secure database")
+Container_Ext(registry, "Merchant Registry", "Merchant and domain registry")
+Container_Ext(obs, "Audit and Monitoring", "Logging and metrics")
+
+Container_Boundary(orchestratorBoundary, "Apple Pay Orchestrator - MIT") {
+  Component(api, "MIT Charge API", "REST controller", "Accepts recurring, deferred, and auto-reload merchant-initiated charge requests")
+  Component(contractResolver, "Merchant Contract Resolver", "Service", "Resolves merchant configuration, billing agreement rules, and feature flags")
+  Component(tokenLoader, "Merchant Token Loader", "Repository adapter", "Loads merchant-token record, status, token metadata, and original reference")
+  Component(eligibilityValidator, "Token Status and Billing Eligibility Validator", "Domain service", "Checks token status, merchant state, contract windows, and MIT use-case eligibility")
+  Component(referenceResolver, "Original Reference Resolver", "Domain service", "Confirms the original CIT reference or TRID required for MIT authorization")
+  Component(mitBuilder, "MIT Authorization Builder", "Domain service", "Builds follow-on merchant-initiated authorizations using MPAN plus original reference")
+  Component(acquirerAdapter, "Acquirer Gateway Adapter", "Integration component", "Sends MIT authorization requests and parses responses")
+  Component(usageUpdater, "Token Usage Updater", "Repository adapter", "Updates last-used timestamps, counters, retry state, and terminal status")
+  Component(eventPublisher, "Audit and Event Publisher", "Integration component", "Publishes MIT approvals, declines, blocked attempts, and errors")
+}
+
+Rel(merchantBilling, api, "Submits MIT charge request")
+Rel(api, contractResolver, "Loads merchant and agreement context")
+Rel(contractResolver, registry, "Reads merchant, contract, and feature configuration")
+Rel(api, tokenLoader, "Requests merchant-token record")
+Rel(tokenLoader, vault, "Reads merchant-token record and original reference")
+Rel(contractResolver, eligibilityValidator, "Provides merchant and product rules")
+Rel(tokenLoader, eligibilityValidator, "Provides token status and metadata")
+Rel(eligibilityValidator, referenceResolver, "Validated MIT context")
+Rel(referenceResolver, vault, "Confirms original reference or TRID")
+Rel(referenceResolver, mitBuilder, "Provides MIT authorization context")
+Rel(mitBuilder, acquirerAdapter, "Builds MIT authorization")
+Rel(acquirerAdapter, acquirer, "Authorize MIT")
+Rel(acquirerAdapter, usageUpdater, "Passes authorization result")
+Rel(usageUpdater, vault, "Updates token usage, retry state, and terminal status")
+Rel(eligibilityValidator, eventPublisher, "Publishes blocked or inactive-token attempts")
+Rel(acquirerAdapter, eventPublisher, "Publishes MIT outcome")
+Rel(eventPublisher, obs, "Sends logs, metrics, and audit events")
+Rel(lifecycle, vault, "Marks tokens unlinked or refreshes metadata")
+
+SHOW_LEGEND()
+@enduml

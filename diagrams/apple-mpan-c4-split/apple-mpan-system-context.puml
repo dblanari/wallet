@@ -1,0 +1,30 @@
+@startuml
+!includeurl https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Context.puml
+LAYOUT_LEFT_RIGHT()
+
+title System Context - PSP Apple Pay MPAN Integration
+
+Person(customer, "Customer", "Checks out with Apple Pay and approves the initial customer-initiated transaction")
+Person(merchantAdmin, "Merchant Admin", "Onboards domains and configures recurring, deferred, or auto-reload payment products")
+
+System_Ext(merchantCheckout, "Merchant Website / Checkout", "Existing Apple Pay web checkout using Apple Pay JS or Payment Request API")
+System_Ext(merchantBilling, "Merchant Billing System", "Schedules recurring, deferred, or auto-reload merchant-initiated transactions")
+System_Ext(applePay, "Apple Pay Platform", "Apple Pay JS, merchant validation, Web Merchant Registration API, merchant token management")
+System_Ext(acquirer, "Acquirer / Payment Network / PNO", "Authorizes Apple Pay customer-initiated and merchant-initiated transactions")
+
+System_Boundary(pspBoundary, "PSP Platform") {
+  System(pspPlatform, "PSP Apple Pay + MPAN Services", "Existing Apple Pay processing extended with web merchant onboarding, merchant token storage, MIT processing, and token lifecycle handling")
+}
+
+Rel(customer, merchantCheckout, "Selects Apple Pay during checkout")
+Rel(customer, applePay, "Authenticates payment on device")
+Rel(merchantAdmin, pspPlatform, "Onboards merchant, domains, token notification URL, and recurring settings")
+Rel(merchantCheckout, applePay, "Starts Apple Pay session and presents payment sheet")
+Rel(merchantCheckout, pspPlatform, "Requests merchant validation and submits Apple Pay payment payload")
+Rel(pspPlatform, applePay, "Registers merchants and domains, requests payment sessions, retrieves merchant token events, unlinks tokens", "mTLS / HTTPS")
+Rel(pspPlatform, acquirer, "Authorizes initial CIT and follow-on MIT transactions")
+Rel(merchantBilling, pspPlatform, "Triggers MIT charges using MPAN plus original reference")
+Rel(applePay, pspPlatform, "Sends merchant token lifecycle notifications", "GET tokenNotificationURL/{eventId}")
+
+SHOW_LEGEND()
+@enduml

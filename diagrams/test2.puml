@@ -1,0 +1,39 @@
+@startuml
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Container.puml
+
+title Active-Active Java Application - 2 Data Centers
+
+LAYOUT_LEFT_RIGHT()
+
+Person(user, "User")
+
+Container(globalLb, "Global DNS / Traffic Manager", "Routing", "Sends traffic to either active DC")
+
+System_Boundary(dcA, "Data Center A") {
+  Container(appA, "Java Application Cluster A", "Java", "Multiple application nodes")
+  ContainerDb(dbA, "Oracle DB A", "Oracle", "Active database")
+  Container(ggA, "GoldenGate A", "Replication", "Replicates to DC-B")
+}
+
+System_Boundary(dcB, "Data Center B") {
+  Container(appB, "Java Application Cluster B", "Java", "Multiple application nodes")
+  ContainerDb(dbB, "Oracle DB B", "Oracle", "Active database")
+  Container(ggB, "GoldenGate B", "Replication", "Replicates to DC-A")
+}
+
+Rel(user, globalLb, "HTTPS")
+Rel(globalLb, appA, "Routes traffic")
+Rel(globalLb, appB, "Routes traffic")
+
+Rel(appA, dbA, "JDBC / UCP")
+Rel(appB, dbB, "JDBC / UCP")
+
+Rel(appA, dbB, "Optional failover target", "Retry / reconnect")
+Rel(appB, dbA, "Optional failover target", "Retry / reconnect")
+
+Rel(dbA, ggA, "Database changes")
+Rel(dbB, ggB, "Database changes")
+Rel(ggA, ggB, "Bidirectional replication")
+Rel(ggB, ggA, "Bidirectional replication")
+
+@enduml
